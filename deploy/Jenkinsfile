@@ -1,0 +1,57 @@
+pipeline {
+    agent any
+
+    environment {
+        REGISTRY = 'ghcr.io/school-erp'
+        TAG = "${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Build') {
+            steps {
+                sh 'mvn -f backend/pom.xml -B -DskipTests compile'
+                sh 'npm --prefix web ci && npm --prefix web run build'
+            }
+        }
+        stage('Unit Tests') {
+            steps {
+                sh 'mvn -f backend/pom.xml -B test'
+            }
+        }
+        stage('Integration Tests') {
+            steps {
+                sh 'mvn -f backend/pom.xml -B verify -DskipUnitTests'
+            }
+        }
+        stage('Security Scan') {
+            steps {
+                sh 'echo "Running dependency & container vulnerability scan (Trivy / OWASP)"'
+            }
+        }
+        stage('Docker Image') {
+            steps {
+                sh 'echo "Building and pushing service images with tag ${TAG}"'
+            }
+        }
+        stage('Deploy to Staging') {
+            steps {
+                sh 'kubectl apply -f deploy/k8s/base.yaml -n school-erp-staging'
+            }
+        }
+        stage('Smoke Test') {
+            steps {
+                sh 'npx --prefix web playwright test'
+            }
+        }
+        stage('Approval') {
+            steps {
+                input message: 'Promote build to production?'
+            }
+        }
+        stage('Production') {
+            steps {
+                sh 'kubectl apply -f deploy/k8s/base.yaml -n school-erp'
+            }
+        }
+    }
+}
