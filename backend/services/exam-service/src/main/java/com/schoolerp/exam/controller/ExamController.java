@@ -28,57 +28,60 @@ import java.util.UUID;
 @RequestMapping("/api/v1/exams")
 public class ExamController {
 
-    public record CreateExamRequest(@NotNull UUID schoolId, @NotBlank String name, @Positive int maxMarks) {}
-    public record EnterMarkRequest(@NotNull UUID studentId, @NotBlank String subject, @NotNull BigDecimal score) {}
+	public record CreateExamRequest(@NotNull UUID schoolId, @NotBlank String name, @Positive int maxMarks) {
+	}
 
-    private final ExamRepository exams;
-    private final MarkRepository marks;
-    private final SchoolAccess access;
-    private final Outbox outbox;
+	public record EnterMarkRequest(@NotNull UUID studentId, @NotBlank String subject, @NotNull BigDecimal score) {
+	}
 
-    public ExamController(ExamRepository exams, MarkRepository marks, SchoolAccess access, Outbox outbox) {
-        this.exams = exams;
-        this.marks = marks;
-        this.access = access;
-        this.outbox = outbox;
-    }
+	private final ExamRepository exams;
+	private final MarkRepository marks;
+	private final SchoolAccess access;
+	private final Outbox outbox;
 
-    @GetMapping
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','TEACHER','STUDENT','PARENT','PLATFORM_ADMIN')")
-    @Transactional(readOnly = true)
-    public List<Exam> list() {
-        return exams.findByTenantIdOrderByCreatedAtDesc(TenantContext.require());
-    }
+	public ExamController(ExamRepository exams, MarkRepository marks, SchoolAccess access, Outbox outbox) {
+		this.exams = exams;
+		this.marks = marks;
+		this.access = access;
+		this.outbox = outbox;
+	}
 
-    @PostMapping
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','PLATFORM_ADMIN')")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
-    public Exam create(@Valid @RequestBody CreateExamRequest req) {
-        access.require(req.schoolId());
-        return exams.save(new Exam(UUID.randomUUID(), TenantContext.require(), req.schoolId(), req.name(), req.maxMarks()));
-    }
+	@GetMapping
+	@PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','TEACHER','STUDENT','PARENT','PLATFORM_ADMIN')")
+	@Transactional(readOnly = true)
+	public List<Exam> list() {
+		return exams.findByTenantIdOrderByCreatedAtDesc(TenantContext.require());
+	}
 
-    @PutMapping("/{id}/marks")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','TEACHER','PLATFORM_ADMIN')")
-    @Transactional
-    public Mark enterMark(@PathVariable UUID id, @Valid @RequestBody EnterMarkRequest req) {
-        var exam = exams.findById(id).orElseThrow(() -> new ResourceNotFoundException("Exam not found: " + id));
-        access.require(exam.getSchoolId());
-        return marks.save(new Mark(UUID.randomUUID(), exam.getTenantId(), exam.getSchoolId(),
-                id, req.studentId(), req.subject(), req.score(), exam.getMaxMarks()));
-    }
+	@PostMapping
+	@PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','PLATFORM_ADMIN')")
+	@ResponseStatus(HttpStatus.CREATED)
+	@Transactional
+	public Exam create(@Valid @RequestBody CreateExamRequest req) {
+		access.require(req.schoolId());
+		return exams
+				.save(new Exam(UUID.randomUUID(), TenantContext.require(), req.schoolId(), req.name(), req.maxMarks()));
+	}
 
-    @PostMapping("/{id}/publish")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','PLATFORM_ADMIN')")
-    @Transactional
-    public Exam publish(@PathVariable UUID id) {
-        var exam = exams.findById(id).orElseThrow(() -> new ResourceNotFoundException("Exam not found: " + id));
-        access.require(exam.getSchoolId());
-        exam.publish();
-        outbox.add(EventTopics.EXAM_RESULTS_PUBLISHED, exam.getId(),
-                EventEnvelope.of(exam.getTenantId(), exam.getSchoolId(), "exam.results-published",
-                        Map.of("examId", exam.getId(), "name", exam.getName())));
-        return exam;
-    }
+	@PutMapping("/{id}/marks")
+	@PreAuthorize("hasAnyRole('SCHOOL_ADMIN','TEACHER','PLATFORM_ADMIN')")
+	@Transactional
+	public Mark enterMark(@PathVariable UUID id, @Valid @RequestBody EnterMarkRequest req) {
+		var exam = exams.findById(id).orElseThrow(() -> new ResourceNotFoundException("Exam not found: " + id));
+		access.require(exam.getSchoolId());
+		return marks.save(new Mark(UUID.randomUUID(), exam.getTenantId(), exam.getSchoolId(), id, req.studentId(),
+				req.subject(), req.score(), exam.getMaxMarks()));
+	}
+
+	@PostMapping("/{id}/publish")
+	@PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','PLATFORM_ADMIN')")
+	@Transactional
+	public Exam publish(@PathVariable UUID id) {
+		var exam = exams.findById(id).orElseThrow(() -> new ResourceNotFoundException("Exam not found: " + id));
+		access.require(exam.getSchoolId());
+		exam.publish();
+		outbox.add(EventTopics.EXAM_RESULTS_PUBLISHED, exam.getId(), EventEnvelope.of(exam.getTenantId(),
+				exam.getSchoolId(), "exam.results-published", Map.of("examId", exam.getId(), "name", exam.getName())));
+		return exam;
+	}
 }

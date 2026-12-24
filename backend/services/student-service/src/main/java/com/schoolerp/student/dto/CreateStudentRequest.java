@@ -6,12 +6,6 @@ import jakarta.validation.constraints.Past;
 import java.time.LocalDate;
 import java.util.UUID;
 
-public record CreateStudentRequest(
-        @NotNull UUID schoolId,
-        UUID campusId,
-        UUID sectionId,
-        @NotBlank String admissionNo,
-        @NotBlank String firstName,
-        String lastName,
-        @NotNull @Past LocalDate dateOfBirth
-) {}
+public record CreateStudentRequest(@NotNull UUID schoolId, UUID campusId, UUID sectionId, @NotBlank String admissionNo,
+		@NotBlank String firstName, String lastName, @NotNull @Past LocalDate dateOfBirth) {
+}

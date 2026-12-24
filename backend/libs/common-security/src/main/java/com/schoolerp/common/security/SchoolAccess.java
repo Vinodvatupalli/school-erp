@@ -14,7 +14,9 @@ public class SchoolAccess {
             throw new ForbiddenOperationException("schoolId is required");
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        System.out.println("*** Before Auth exists...");
         if (auth != null) {
+        	System.out.println("*** Auth exists...");
             boolean isPlatformOrSchoolAdmin = auth.getAuthorities().stream()
                     .anyMatch(a -> a.getAuthority().equals("ROLE_PLATFORM_ADMIN")
                             || a.getAuthority().equals("ROLE_SCHOOL_ADMIN"));

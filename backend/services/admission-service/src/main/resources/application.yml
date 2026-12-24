@@ -8,9 +8,14 @@ spring:
     virtual:
       enabled: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/admission_db}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/admission_db}
     username: ${DB_USERNAME:school_erp_app}
     password: ${DB_PASSWORD:dev_only}
+    hikari:
+      pool-name: AdmissionServicePool
+      maximum-pool-size: 3
+      minimum-idle: 1
+      connection-timeout: 30000
   jpa:
     open-in-view: false
     hibernate:

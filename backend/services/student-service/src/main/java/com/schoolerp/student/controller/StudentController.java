@@ -31,6 +31,7 @@ public class StudentController {
     @GetMapping
     @PreAuthorize("hasAnyRole('SCHOOL_ADMIN','PRINCIPAL','TEACHER','ACCOUNTANT','PLATFORM_ADMIN')")
     public List<StudentResponse> list(@RequestParam(required = false) UUID sectionId) {
+    	System.out.println("***** All students............");
         return service.list(sectionId);
     }
 
