@@ -46,6 +46,19 @@ const ALL_DEMO_ROLES: AppRole[] = [
   'HR',
 ];
 
+let keycloakInitPromise: Promise<boolean> | null = null;
+
+function initKeycloakOnce(): Promise<boolean> {
+  if (!keycloakInitPromise) {
+    keycloakInitPromise = keycloak.init({
+      onLoad: 'login-required',
+      pkceMethod: 'S256',
+      checkLoginIframe: false,
+    });
+  }
+  return keycloakInitPromise;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,8 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       enterDemo();
       return;
     }
-    keycloak
-      .init({ onLoad: 'login-required', pkceMethod: 'S256', checkLoginIframe: false })
+    initKeycloakOnce()
       .then((auth) => {
         if (auth && keycloak.tokenParsed) {
           const realmRoles = (keycloak.tokenParsed.realm_access?.roles ?? []) as AppRole[];
@@ -77,8 +89,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setReady(true);
       })
-      .catch(() => {
-        setError('Unable to reach Keycloak at ' + (import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8180'));
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : 'Unable to reach Keycloak at ' + (import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8180');
+        setError(msg);
         setReady(true);
       });
   }, []);
